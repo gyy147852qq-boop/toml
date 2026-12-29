@@ -9,7 +9,7 @@ use toml_writer::TomlIntegerFormat;
 use toml_writer::WriteTomlValue;
 
 #[track_caller]
-fn t<N: Copy + core::fmt::Debug + PartialOrd<i32>>(value: N, expected: impl IntoData)
+fn t<N: Copy + core::fmt::Debug + PartialOrd + Default>(value: N, expected: impl IntoData)
 where
     TomlInteger<N>: WriteTomlValue,
 {
@@ -75,6 +75,73 @@ IntegerResults {
 }
 
 "#]],
+    );
+}
+
+#[test]
+fn all_integer_types() {
+    macro_rules! check {
+        ($ty:ty, $value:expr) => {{
+            let value: $ty = $value;
+            assert_eq!(
+                TomlIntegerFormat::new()
+                    .as_hex_lower()
+                    .format(value)
+                    .unwrap()
+                    .to_toml_value(),
+                format!("0x{:x}", value)
+            );
+            assert_eq!(
+                TomlIntegerFormat::new()
+                    .as_octal()
+                    .format(value)
+                    .unwrap()
+                    .to_toml_value(),
+                format!("0o{:o}", value)
+            );
+            assert_eq!(
+                TomlIntegerFormat::new()
+                    .as_binary()
+                    .format(value)
+                    .unwrap()
+                    .to_toml_value(),
+                format!("0b{:b}", value)
+            );
+        }};
+    }
+
+    check!(u8, 255);
+    check!(u16, 255);
+    check!(u32, 255);
+    check!(u64, 256);
+    check!(u128, 256);
+    check!(usize, 42);
+    check!(i8, 127);
+    check!(i16, 255);
+    check!(i32, 255);
+    check!(i64, 256);
+    check!(i128, 256);
+    check!(isize, 42);
+
+    assert!(
+        TomlIntegerFormat::new()
+            .as_hex_lower()
+            .format(-1i8)
+            .is_none()
+    );
+    assert!(
+        TomlIntegerFormat::new()
+            .as_hex_lower()
+            .format(-1i64)
+            .is_none()
+    );
+    assert!(TomlIntegerFormat::new().as_binary().format(-1i16).is_none());
+    assert!(TomlIntegerFormat::new().as_octal().format(-1i32).is_none());
+    assert!(
+        TomlIntegerFormat::new()
+            .as_hex_lower()
+            .format(-1i128)
+            .is_none()
     );
 }
 
